@@ -1,0 +1,25 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import { MongoClient } from 'mongodb';
+import dotenv from 'dotenv';
+import templatesRouter from './routes/templates.js';
+import generateRouter from './routes/generate.js';
+dotenv.config();
+const app = express();
+app.use(helmet());
+app.use(cors());
+app.use(express.json({limit:'4mb'}));
+app.use(morgan('tiny'));
+const mongoUri = process.env.MONGO_URI;
+if(!mongoUri){ throw new Error('MONGO_URI missing'); }
+const client = new MongoClient(mongoUri);
+await client.connect();
+const db = client.db(process.env.MONGO_DB || 'autoappealmd');
+app.locals.db = db;
+app.get('/health', (_,res)=>res.json({ok:true}));
+app.use('/v1/templates', (req,res,next)=>{ req.db = db; next(); }, templatesRouter);
+app.use('/v1/generate', (req,res,next)=>{ req.db = db; next(); }, generateRouter);
+const port = process.env.PORT || 4000;
+app.listen(port, ()=> console.log(`AutoAppealMD API running on :${port}`));
